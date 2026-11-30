@@ -1,16 +1,12 @@
 
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 namespace: popolitics-dev
-
 resources:
   - ../../../base/kestra
-
 images:
   - name: ghcr.io/popolitics/data
-    newTag: "e37c2ed04c1a84c8e74d66db2b6e990c078dc6f1"
-
+    newTag: "1fe40b4e6c4b4fe64cc5bd167b724ee2764bfedc"
 patches:
   - target:
       kind: Deployment
