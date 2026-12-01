@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ia-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ia-service
+  template:
+    metadata:
+      labels:
+        app: ia-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: ia-service
+          image: ghcr.io/popolitics/ia-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: ALLOWED_HOSTS
+              value: "popolitics.local,dev.popolitics.local,localhost,127.0.0.1,ia-service"
+            - name: DEBUG
+              value: "False"
+            - name: DB_NAME
+              value: "ia_db"
+            - name: DB_USER
+              value: "ia"
+            - name: DB_HOST
+              value: "ia-postgres-service"
+            - name: DB_PORT
+              value: "5432"
+            - name: MONGO_HOST
+              value: "ia-mongo-service"
+            - name: MONGO_PORT
+              value: "27017"
+            - name: OLLAMA_HOST
+              value: "http://ollama-service:11434"
+            - name: OLLAMA_MODEL
+              value: "llama3.2:3b"
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ia-backend-secret
+                  key: DJANGO_SECRET_KEY
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ia-backend-secret
+                  key: IA_DB_PASSWORD
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ia-backend-secret
+                  key: MONGO_PASSWORD

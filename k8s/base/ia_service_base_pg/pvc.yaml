@@ -6,7 +6,7 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
   accessModes:
-  - ReadWriteOnce
+    - ReadWriteOnce
   resources:
     requests:
-      storage: 5Gi
+      storage: 10Gi

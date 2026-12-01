@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-mongo-service
+spec:
+  selector:
+    app: rag-mongo
+  ports:
+    - port: 27017
+      targetPort: 27017

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-mongo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ai-mongo
+  template:
+    metadata:
+      labels:
+        app: ai-mongo
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:8
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: "ai_admin"
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rag-backend-secret
+                  key: MONGO_PASSWORD
+          ports:
+            - containerPort: 27017
+          volumeMounts:
+            - name: mongo-data
+              mountPath: /data/db
+      volumes:
+        - name: mongo-data
+          persistentVolumeClaim:
+            claimName: ai-mongo-pvc
