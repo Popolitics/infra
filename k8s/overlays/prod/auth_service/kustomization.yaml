@@ -5,4 +5,4 @@ resources:
   - ../../../base/auth_service
 images:
   - name: ghcr.io/popolitics/auth-service
-    newTag: "d245e3503bfe08c5f12fcc20ec2f1e3c25900552"
+    newTag: "8cffbeca3dc78848f80088395161b8eb2d351245"
