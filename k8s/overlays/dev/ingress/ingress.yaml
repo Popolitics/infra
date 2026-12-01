@@ -23,7 +23,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: ia_service
+                name: ia-service
                 port:
                   number: 8000
 
