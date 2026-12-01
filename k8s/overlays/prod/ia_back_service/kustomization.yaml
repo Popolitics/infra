@@ -5,4 +5,4 @@ resources:
   - ../../../base/ia_service_back
 images:
   - name: ghcr.io/popolitics/ia-service
-    newTag: latest
+    newTag: a411c249b9cbbd1ff3539a9ff0e80dcdd08743d6
