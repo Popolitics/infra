@@ -4,7 +4,7 @@ metadata:
   name: ai-mongo-service
 spec:
   selector:
-    app: rag-mongo
+    app: ai-mongo
   ports:
     - port: 27017
       targetPort: 27017
