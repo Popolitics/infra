@@ -6,3 +6,13 @@ resources:
 images:
   - name: ghcr.io/popolitics/ia-service
     newTag: a411c249b9cbbd1ff3539a9ff0e80dcdd08743d6
+
+# Données de la prod séparées de celles de dev (index BM25, cache des modèles)
+patches:
+  - target:
+      kind: Deployment
+      name: ia-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0/hostPath/path
+        value: /srv/popolitics/data/ia/prod

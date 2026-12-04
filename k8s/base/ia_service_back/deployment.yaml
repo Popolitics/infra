@@ -4,6 +4,9 @@ metadata:
   name: ia-service
 spec:
   replicas: 1
+  # Recreate : un seul pod à la fois (les modèles prennent ~4 Go de RAM, pas la place pour deux)
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: ia-service
@@ -14,45 +17,121 @@ spec:
     spec:
       imagePullSecrets:
         - name: ghcr-secret
+      # Le dossier hostPath appartient à root : on le donne à l'utilisateur de l'image (uid 10001)
+      initContainers:
+        - name: prepare-data
+          image: busybox:1.37
+          command: ["sh", "-c", "mkdir -p /ia/index_bm25 /ia/huggingface && chown -R 10001:10001 /ia"]
+          volumeMounts:
+            - name: ia-data
+              mountPath: /ia
       containers:
         - name: ia-service
           image: ghcr.io/popolitics/ia-service:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
           env:
+            # --- Django ---
             - name: ALLOWED_HOSTS
-              value: "popolitics.local,dev.popolitics.local,localhost,127.0.0.1,ia-service"
+              value: "popolitics.local,dev.popolitics.local,localhost,127.0.0.1,ia-service-svc"
             - name: DEBUG
               value: "False"
-            - name: DB_NAME
-              value: "ia_db"
-            - name: DB_USER
-              value: "ia"
-            - name: DB_HOST
-              value: "ia-postgres-service"
-            - name: DB_PORT
-              value: "5432"
-            - name: MONGO_HOST
-              value: "ia-mongo-service"
-            - name: MONGO_PORT
-              value: "27017"
-            - name: OLLAMA_HOST
-              value: "http://ollama-service:11434"
-            - name: OLLAMA_MODEL
-              value: "llama3.2:3b"
             - name: DJANGO_SECRET_KEY
               valueFrom:
                 secretKeyRef:
                   name: ia-backend-secret
                   key: DJANGO_SECRET_KEY
-            - name: DB_PASSWORD
+            - name: JWT_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:
                   name: ia-backend-secret
-                  key: IA_DB_PASSWORD
+                  key: JWT_PUBLIC_KEY
+
+            # --- RAG : LLM (Ollama) ---
+            - name: RAG_OLLAMA_URL
+              value: "http://ollama-service:11434"
+            - name: RAG_LLM_MODEL
+              value: "llama3.2:3b"
+
+            # --- RAG : PostgreSQL / pgvector ---
+            - name: RAG_PG_HOST
+              value: "ai-postgres-service"
+            - name: RAG_PG_PORT
+              value: "5432"
+            - name: RAG_PG_DATABASE
+              value: "ai_pg"
+            - name: RAG_PG_USER
+              value: "ai_user"
+            - name: RAG_PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ia-backend-secret
+                  key: ai_DB_PASSWORD
+
+            # --- RAG : MongoDB ---
             - name: MONGO_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: ia-backend-secret
                   key: MONGO_PASSWORD
+            - name: RAG_MONGO_URI
+              value: "mongodb://ai_admin:$(MONGO_PASSWORD)@ai-mongo-service:27017/?authSource=admin"
+
+            # --- RAG : fichiers (index BM25, cache des modèles HuggingFace) sur le volume persistant ---
+            - name: RAG_BM25_DIR
+              value: "/data/ia/index_bm25"
+            - name: HF_HOME
+              value: "/data/ia/huggingface"
+          volumeMounts:
+            - name: ia-data
+              mountPath: /data/ia
+            # JSON silver produits par Kestra, en lecture seule (utilisés par rag-ingest)
+            - name: silver
+              mountPath: /data/AN/silver
+              readOnly: true
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "3Gi"
+            limits:
+              cpu: "2"
+              memory: "6Gi"
+          # Le Host est forcé : sans lui Django refuse la sonde (IP du pod absente d'ALLOWED_HOSTS)
+          startupProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+      volumes:
+        # Chemins propres à chaque environnement : surchargés par les overlays dev / prod
+        - name: ia-data
+          hostPath:
+            path: /srv/popolitics/data/ia/dev
+            type: DirectoryOrCreate
+        - name: silver
+          hostPath:
+            path: /srv/popolitics/data/AN/silver
+            type: Directory
