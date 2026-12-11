@@ -22,9 +22,11 @@ spec:
             - containerPort: 8000
           env:
             - name: ALLOWED_HOSTS
-              value: "api.popolitics.local,popolitics.local,localhost,127.0.0.1,auth-service-svc,dev.popolitics.local"
+              value: "api.popolitics.local,popolitics.local,dev.popolitics.local,localhost,127.0.0.1,auth-service-svc,auth-service-svc.popolitics-dev.svc.cluster.local,auth-service-svc.popolitics-prod.svc.cluster.local,ei81jb-popolitics.u.naoned.tech,78oka4-popolitics.u.naoned.tech"
             - name: DEBUG
               value: "False"
+            - name: CSRF_TRUSTED_ORIGINS
+              value: "https://ei81jb-popolitics.u.naoned.tech,https://78oka4-popolitics.u.naoned.tech,http://popolitics.local,http://dev.popolitics.local"
             - name: DB_NAME
               value: "auth_db"
             - name: DB_USER
