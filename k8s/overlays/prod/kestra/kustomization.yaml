@@ -6,4 +6,4 @@ resources:
   - ../../../base/kestra
 images:
   - name: ghcr.io/popolitics/data
-    newTag: "c78d3ec6dce64f5d56299e93918faad7e57dd687"
+    newTag: "7306baeae9d9ba65cfb1b7baa9bbca7b859f98ca"
