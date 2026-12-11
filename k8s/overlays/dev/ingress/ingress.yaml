@@ -1,15 +1,17 @@
+
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: main-ingress
+  name: public-ingress
   namespace: popolitics-dev
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
-    traefik.ingress.kubernetes.io/router.middlewares: popolitics-dev-ia-strip-prefix@kubernetescrd
+
 spec:
   ingressClassName: traefik
+
   rules:
-    - host: dev.popolitics.local
+    - host: ei81jb-popolitics.u.naoned.tech
       http:
         paths:
           - path: /api
@@ -19,22 +21,6 @@ spec:
                 name: auth-service-svc
                 port:
                   number: 8000
-
-          - path: /ia
-            pathType: Prefix
-            backend:
-              service:
-                name: ia-service-svc
-                port:
-                  number: 8000
-
-          - path: /kestra
-            pathType: Prefix
-            backend:
-              service:
-                name: kestra-svc
-                port:
-                  number: 8080
 
           - path: /
             pathType: Prefix
