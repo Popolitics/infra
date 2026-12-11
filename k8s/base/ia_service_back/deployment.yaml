@@ -34,9 +34,11 @@ spec:
           env:
             # --- Django ---
             - name: ALLOWED_HOSTS
-              value: "popolitics.local,dev.popolitics.local,localhost,127.0.0.1,ia-service-svc"
+              value: "popolitics.local,dev.popolitics.local,localhost,127.0.0.1,ia-service-svc,ia-service-svc.popolitics-dev.svc.cluster.local,ia-service-svc.popolitics-prod.svc.cluster.local,ei81jb-popolitics.u.naoned.tech,78oka4-popolitics.u.naoned.tech"
             - name: DEBUG
               value: "False"
+            - name: CSRF_TRUSTED_ORIGINS
+              value: "https://ei81jb-popolitics.u.naoned.tech,https://78oka4-popolitics.u.naoned.tech,http://popolitics.local,http://dev.popolitics.local"
             - name: DJANGO_SECRET_KEY
               valueFrom:
                 secretKeyRef:
