@@ -3,3 +3,6 @@ kind: Kustomization
 
 resources:
   - ingress.yaml
+  - ingress-ia.yaml
+  - ingress-kestra.yaml
+  - ia-strip-prefix.yaml

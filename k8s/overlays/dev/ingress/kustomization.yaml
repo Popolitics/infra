@@ -4,17 +4,11 @@ kind: Kustomization
 
 resources:
   - ../../../base/ingress
-  - ingress.yaml
-  - ingress-ia.yaml
   - service.yaml
-  - ia-strip-prefix.yaml
 
 patches:
   - target:
-      group: networking.k8s.io
-      version: v1
       kind: Ingress
-      name: main-ingress
     patch: |-
       - op: add
         path: /metadata/namespace
@@ -22,3 +16,22 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: dev.popolitics.local
+      - op: replace
+        path: /spec/rules/1/host
+        value: ei81jb-popolitics.u.naoned.tech
+
+  - target:
+      kind: Ingress
+      name: ia-ingress
+    patch: |-
+      - op: add
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+        value: popolitics-dev-ia-strip-prefix@kubernetescrd
+
+  - target:
+      kind: Middleware
+      name: ia-strip-prefix
+    patch: |-
+      - op: add
+        path: /metadata/namespace
+        value: popolitics-dev
