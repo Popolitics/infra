@@ -3,24 +3,16 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: main-ingress
-  namespace: popolitics
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
+
 spec:
+  ingressClassName: traefik
+
   rules:
     - host: popolitics.local
       http:
         paths:
-          # Frontend
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: frontend-service-svc
-                port:
-                  number: 3000
-
-          # Django API
           - path: /api
             pathType: Prefix
             backend:
@@ -29,16 +21,6 @@ spec:
                 port:
                   number: 8000
 
-          # ArgoCD
-          - path: /argocd
-            pathType: Prefix
-            backend:
-              service:
-                name: argocd-server
-                port:
-                  number: 80
-
-          # Kestra
           - path: /kestra
             pathType: Prefix
             backend:
@@ -46,3 +28,11 @@ spec:
                 name: kestra-svc
                 port:
                   number: 8080
+
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service-svc
+                port:
+                  number: 3000

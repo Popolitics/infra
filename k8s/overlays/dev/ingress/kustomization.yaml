@@ -2,4 +2,18 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
+  - ../../../base/ingress
   - ingress.yaml
+  - service.yaml
+
+patches:
+  - target:
+      kind: Ingress
+      name: main-ingress
+    patch: |-
+      - op: add
+        path: /metadata/namespace
+        value: popolitics-dev
+      - op: replace
+        path: /spec/rules/0/host
+        value: dev.popolitics.local
