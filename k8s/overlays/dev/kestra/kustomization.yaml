@@ -6,7 +6,7 @@ resources:
   - ../../../base/kestra
 images:
   - name: ghcr.io/popolitics/data
-    newTag: "f4fd28dcd3b1793cd7926607cca8c7b8eb545b0c"
+    newTag: "abe10572f0abe5ed758ca418e6524a32db00595d"
 patches:
   - target:
       kind: Deployment
