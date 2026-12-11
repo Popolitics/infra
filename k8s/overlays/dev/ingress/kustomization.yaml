@@ -5,6 +5,8 @@ resources:
   - ../../../base/ingress
   - ingress.yaml
   - service.yaml
+  - ia-strip-prefix.yaml
+
 
 patches:
   - target:

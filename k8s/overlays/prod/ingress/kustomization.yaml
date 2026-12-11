@@ -4,6 +4,8 @@ kind: Kustomization
 resources:
   - ../../../base/ingress
   - ingress.yaml
+  - ia-strip-prefix.yaml
+
 
 patches:
   - target:
