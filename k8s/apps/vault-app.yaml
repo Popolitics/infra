@@ -1,0 +1,68 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vault
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://helm.releases.hashicorp.com
+    chart: vault
+    targetRevision: 0.35.0
+    helm:
+      releaseName: vault
+      valuesObject:
+        global:
+          tlsDisable: false
+        injector:
+          enabled: false
+        server:
+          image:
+            repository: hashicorp/vault
+            tag: 2.2.2
+          dataStorage:
+            enabled: true
+            size: 10Gi
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+          persistentVolumeClaimRetentionPolicy:
+            whenDeleted: Retain
+            whenScaled: Retain
+          extraEnvironmentVars:
+            VAULT_CACERT: /vault/userconfig/vault-tls/ca.crt
+          volumes:
+            - name: vault-tls
+              secret:
+                secretName: vault-tls
+          volumeMounts:
+            - name: vault-tls
+              mountPath: /vault/userconfig/vault-tls
+              readOnly: true
+          ha:
+            enabled: true
+            replicas: 1
+            apiAddr: https://vault.vault.svc:8200
+            raft:
+              enabled: true
+              setNodeId: true
+              config: |
+                ui = true
+                disable_mlock = true
+                listener "tcp" {
+                  address = "[::]:8200"
+                  cluster_address = "[::]:8201"
+                  tls_cert_file = "/vault/userconfig/vault-tls/tls.crt"
+                  tls_key_file = "/vault/userconfig/vault-tls/tls.key"
+                }
+                storage "raft" {
+                  path = "/vault/data"
+                }
+                service_registration "kubernetes" {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vault
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

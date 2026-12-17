@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.5.0
+    helm:
+      releaseName: monitoring
+      valuesObject:
+        grafana:
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          deploymentStrategy:
+            type: Recreate
+          persistence:
+            enabled: true
+            size: 2Gi
+            lookupVolumeName: false
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        prometheus:
+          prometheusSpec:
+            replicas: 1
+            retention: 7d
+            retentionSize: 7GB
+            storageSpec:
+              volumeClaimTemplate:
+                metadata:
+                  annotations:
+                    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+                spec:
+                  accessModes:
+                    - ReadWriteOnce
+                  resources:
+                    requests:
+                      storage: 10Gi
+        alertmanager:
+          alertmanagerSpec:
+            replicas: 1
+            storage:
+              volumeClaimTemplate:
+                metadata:
+                  annotations:
+                    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+                spec:
+                  accessModes:
+                    - ReadWriteOnce
+                  resources:
+                    requests:
+                      storage: 1Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

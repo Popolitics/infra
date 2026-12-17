@@ -1,0 +1,39 @@
+name: Rollback version precedente
+
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Application a deployer
+        required: true
+        type: choice
+        options:
+          - frontend
+          - auth-service
+          - ia-service
+          - kestra
+      environment:
+        description: Environnement cible
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+      confirm_production:
+        description: Confirmer le deploiement en production
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  rollback:
+    uses: ./.github/workflows/rollback.yml
+    with:
+      application: ${{ inputs.application }}
+      environment: ${{ inputs.environment }}
+      confirm_production: ${{ inputs.confirm_production }}
+      previous: true

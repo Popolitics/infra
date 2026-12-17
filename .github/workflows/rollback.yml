@@ -1,0 +1,156 @@
+name: Rollback application
+
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Application a deployer
+        required: true
+        type: choice
+        options:
+          - frontend
+          - auth-service
+          - ia-service
+          - kestra
+      environment:
+        description: Environnement cible
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+      tag:
+        description: Tag exact de l'image disponible sur GHCR
+        required: true
+        type: string
+      confirm_production:
+        description: Confirmer le deploiement en production
+        required: true
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      application:
+        required: true
+        type: string
+      environment:
+        required: true
+        type: string
+      tag:
+        required: false
+        type: string
+      confirm_production:
+        required: false
+        type: boolean
+        default: false
+      previous:
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: rollback-main
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifier les parametres
+        env:
+          APPLICATION: ${{ inputs.application }}
+          TARGET_ENV: ${{ inputs.environment }}
+          IMAGE_TAG: ${{ inputs.tag }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+          SELECT_PREVIOUS: ${{ inputs.previous }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Lancer ce workflow depuis la branche main."
+            exit 1
+          fi
+          case "$TARGET_ENV" in
+            dev|prod) ;;
+            *) echo "::error::Environnement invalide."; exit 1 ;;
+          esac
+          if [[ "$TARGET_ENV" == "prod" && "$CONFIRM_PRODUCTION" != "true" ]]; then
+            echo "::error::Confirmer le deploiement en production."
+            exit 1
+          fi
+          if [[ "$SELECT_PREVIOUS" != "true" && ! "$IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+            echo "::error::Tag Docker invalide."
+            exit 1
+          fi
+          case "$APPLICATION" in
+            frontend) IMAGE=ghcr.io/popolitics/frontend; COMPONENT=frontend_service ;;
+            auth-service) IMAGE=ghcr.io/popolitics/auth-service; COMPONENT=auth_service ;;
+            ia-service) IMAGE=ghcr.io/popolitics/ia-service; COMPONENT=ia_back_service ;;
+            kestra) IMAGE=ghcr.io/popolitics/data; COMPONENT=kestra ;;
+            *) echo "::error::Application invalide."; exit 1 ;;
+          esac
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "OVERLAY=k8s/overlays/$TARGET_ENV/$COMPONENT" >> "$GITHUB_ENV"
+          if [[ "$SELECT_PREVIOUS" != "true" ]]; then
+            echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+          fi
+
+      - name: Recuperer main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Retrouver la version precedente dans Git
+        if: ${{ inputs.previous == true }}
+        run: |
+          set -euo pipefail
+          IMAGE_TAG="$(python3 scripts/previous_image.py "$OVERLAY/kustomization.yaml" "$IMAGE")"
+          echo "Version precedente declaree : $IMAGE:$IMAGE_TAG"
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+
+      - name: Verifier que l'image existe sur GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if ! docker manifest inspect "$IMAGE:$IMAGE_TAG" > /dev/null; then
+            echo "::error::Image inaccessible ou tag inexistant : $IMAGE:$IMAGE_TAG. Verifier aussi les droits du workflow sur le package GHCR."
+            exit 1
+          fi
+          docker logout ghcr.io
+
+      - name: Modifier et verifier l'overlay
+        run: |
+          set -euo pipefail
+          python3 scripts/rollback_image.py "$OVERLAY/kustomization.yaml" "$IMAGE" "$IMAGE_TAG"
+          kubectl kustomize "$OVERLAY" > "$RUNNER_TEMP/rollback-manifests.yaml"
+          if ! awk -v expected="$IMAGE:$IMAGE_TAG" '$1 == "image:" && $2 == expected { found = 1 } END { exit !found }' "$RUNNER_TEMP/rollback-manifests.yaml"; then
+            echo "::error::L'image demandee ne figure pas dans le manifeste genere."
+            exit 1
+          fi
+
+      - name: Publier le changement
+        env:
+          APPLICATION: ${{ inputs.application }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- "$OVERLAY/kustomization.yaml"; then
+            echo "La version demandee est deja configuree."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$OVERLAY/kustomization.yaml"
+          git commit -m "revert($APPLICATION): deploy $IMAGE_TAG to $TARGET_ENV" \
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+          if ! git push origin HEAD:main; then
+            echo "::error::Push refuse : verifier les protections de main et relancer si la branche a avance."
+            exit 1
+          fi
+          echo "Changement publie : Argo CD synchronisera $APPLICATION en $TARGET_ENV vers $IMAGE:$IMAGE_TAG."
